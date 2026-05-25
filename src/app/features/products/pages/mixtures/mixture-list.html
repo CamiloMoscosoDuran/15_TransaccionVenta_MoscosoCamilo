@@ -1,0 +1,233 @@
+<div class="container-fluid">
+  
+  <!-- Encabezado del Dashboard -->
+  <div class="dashboard-header">
+    <h1>
+      <i class="bi bi-beaker-fill"></i> Gestión de Mezclas
+    </h1>
+    <p class="subtitle">Administra todas tus mezclas de manera centralizada y eficiente</p>
+  </div>
+
+  <!-- Tarjetas de Estadísticas -->
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-icon">📊</div>
+      <div class="stat-value">{{ mixtures.length }}</div>
+      <div class="stat-label">Total de Mezclas</div>
+    </div>
+    <div class="stat-card success">
+      <div class="stat-icon">✅</div>
+      <div class="stat-value">{{ getActiveCount() }}</div>
+      <div class="stat-label">Mezclas Activas</div>
+    </div>
+    <div class="stat-card warning">
+      <div class="stat-icon">⏳</div>
+      <div class="stat-value">{{ getPendingCount() }}</div>
+      <div class="stat-label">Pendientes</div>
+    </div>
+    <div class="stat-card danger">
+      <div class="stat-icon">❌</div>
+      <div class="stat-value">{{ getInactiveCount() }}</div>
+      <div class="stat-label">Inactivas</div>
+    </div>
+  </div>
+
+  <!-- Card Filtros -->
+  <div class="card">
+    <div class="card-header">
+      <h3>
+        <i class="bi bi-funnel"></i> Filtros y Búsqueda
+      </h3>
+      <div class="card-header-actions">
+        <button class="btn btn-light btn-sm" (click)="refresh()" title="Recargar lista">
+          <i class="bi bi-arrow-clockwise"></i> Actualizar
+        </button>
+        <a routerLink="/mixtures/new" class="btn btn-primary btn-sm">
+          <i class="bi bi-plus-lg"></i> Nueva Mezcla
+        </a>
+      </div>
+    </div>
+    <div class="card-body">
+      <div class="filters-grid">
+        <!-- Búsqueda -->
+        <div class="form-group">
+          <label for="search">
+            <i class="bi bi-search"></i> Buscar Mezcla
+          </label>
+          <input
+            id="search"
+            type="text"
+            class="form-control"
+            placeholder="Por fórmula, ID o estado..."
+            [(ngModel)]="searchTerm"
+            (input)="onSearchChange()">
+        </div>
+
+        <!-- Estado -->
+        <div class="form-group">
+          <label for="status">
+            <i class="bi bi-toggle-on"></i> Estado
+          </label>
+          <select
+            id="status"
+            class="form-select"
+            [(ngModel)]="statusFilter"
+            (change)="onStatusFilterChange()">
+            <option value="">Todos los estados</option>
+            <option value="A">✓ Activo</option>
+            <option value="I">✗ Inactivo</option>
+            <option value="P">⏳ Pendiente</option>
+          </select>
+        </div>
+
+        <!-- Ordenar -->
+        <div class="form-group">
+          <label for="sort">
+            <i class="bi bi-sort-down"></i> Ordenar Por
+          </label>
+          <div style="display: flex; gap: 10px;">
+            <select
+              id="sort"
+              class="form-select"
+              style="flex: 1;"
+              [(ngModel)]="sortBy"
+              (change)="onSortChange()">
+              <option value="registrationDate">Fecha de Registro</option>
+              <option value="formulaName">Nombre Fórmula</option>
+              <option value="totalCost">Costo Total</option>
+              <option value="defaultQuantity">Cantidad</option>
+              <option value="status">Estado</option>
+            </select>
+            <button
+              class="btn btn-light"
+              type="button"
+              (click)="toggleSortOrder()"
+              [title]="sortOrder === 'asc' ? 'Descendente' : 'Ascendente'"
+              style="width: 50px;">
+              <i [class]="sortOrder === 'asc' ? 'bi bi-sort-up' : 'bi bi-sort-down'"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mensaje de error -->
+  <div *ngIf="errorMessage" class="alert alert-danger">
+    <i class="bi bi-exclamation-circle"></i>
+    <strong>Error:</strong> {{ errorMessage }}
+    <button class="btn-close" (click)="errorMessage = ''"></button>
+  </div>
+
+  <!-- Card Tabla -->
+  <div class="card">
+    <div class="card-header">
+      <h3>
+        <i class="bi bi-list-ul"></i> Listado de Mezclas
+      </h3>
+    </div>
+    
+    <!-- Loading -->
+    <div *ngIf="loading" class="card-body" style="text-align: center; padding: 60px 20px;">
+      <div class="spinner-border" style="width: 50px; height: 50px; margin: 0 auto 20px;"></div>
+      <p style="color: #6b7280; font-size: 1.1rem;">Cargando mezclas...</p>
+    </div>
+
+    <!-- Tabla -->
+    <div *ngIf="!loading && filteredMixtures.length > 0" class="table-container">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Fórmula</th>
+            <th>Cantidad Default</th>
+            <th>% Adicional</th>
+            <th>Costo Total</th>
+            <th>Tiempo Producción</th>
+            <th>Fecha Registro</th>
+            <th>Estado</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let mixture of getPaginatedMixtures()" (click)="viewDetails(mixture)">
+            <td>
+              <span class="badge badge-primary">#{{ mixture.mixtureId }}</span>
+            </td>
+            <td>
+              <strong>{{ mixture.formulaName || '-' }}</strong>
+            </td>
+            <td>{{ formatNumber(mixture.defaultQuantity) }}</td>
+            <td>{{ formatNumber(mixture.percentageQuantity) }}%</td>
+            <td>
+              <strong style="color: var(--success); font-size: 1.05rem;">
+                $ {{ formatNumber(mixture.totalCost) }}
+              </strong>
+            </td>
+            <td>{{ mixture.productionTime || '-' }} min</td>
+            <td>
+              <small style="color: #6b7280;">
+                {{ formatDate(mixture.registrationDate) }}
+              </small>
+            </td>
+            <td>
+              <span [class]="'status-badge status-' + (mixture.status === 'A' ? 'active' : mixture.status === 'I' ? 'inactive' : 'pending')">
+                {{ getStatusLabel(mixture.status) }}
+              </span>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Estado Vacío -->
+    <div *ngIf="!loading && filteredMixtures.length === 0" class="empty-state">
+      <div class="empty-state-icon">📭</div>
+      <h5>No hay mezclas disponibles</h5>
+      <p>
+        {{ mixtures.length === 0 
+          ? 'Comienza registrando tu primera mezcla' 
+          : 'Intenta ajustar los filtros de búsqueda' }}
+      </p>
+      <button class="btn btn-primary" style="margin-top: 20px;" routerLink="/mixtures/new">
+        <i class="bi bi-plus-lg"></i> Crear Primera Mezcla
+      </button>
+    </div>
+
+    <!-- Paginación -->
+    <div *ngIf="!loading && filteredMixtures.length > 0" style="padding: 20px 24px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
+      <small style="color: #6b7280;">
+        Mostrando <strong>{{ (currentPage - 1) * itemsPerPage + 1 }}</strong> a
+        <strong>{{ Math.min(currentPage * itemsPerPage, filteredMixtures.length) }}</strong>
+        de <strong>{{ filteredMixtures.length }}</strong> mezclas
+      </small>
+      <nav *ngIf="totalPages > 1">
+        <div class="pagination">
+          <button
+            class="page-link"
+            (click)="goToPage(currentPage - 1)"
+            [disabled]="currentPage === 1"
+            [attr.aria-label]="'Página anterior'">
+            <i class="bi bi-chevron-left"></i>
+          </button>
+
+          <button
+            *ngFor="let page of getPageNumbers()"
+            class="page-link"
+            [class.active]="page === currentPage"
+            (click)="goToPage(page)">
+            {{ page }}
+          </button>
+
+          <button
+            class="page-link"
+            (click)="goToPage(currentPage + 1)"
+            [disabled]="currentPage === totalPages"
+            [attr.aria-label]="'Página siguiente'">
+            <i class="bi bi-chevron-right"></i>
+          </button>
+        </div>
+      </nav>
+    </div>
+  </div>
+
+</div>
